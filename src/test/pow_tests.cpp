@@ -288,11 +288,80 @@ BOOST_AUTO_TEST_CASE(ChainParams_EASYNET_sanity)
 {
     sanity_check_chainparams(*m_node.args, ChainType::EASYNET);
     const auto consensus = CreateChainParams(*m_node.args, ChainType::EASYNET)->GetConsensus();
-    // easynet-4: eCash mainnet's 288-block rule from block 288, with the fork block at difficulty 1.4255; no ASERT,
-    // no 20-minute rule
+    // easynet-4: eCash mainnet's 288-block rule from block 288, with the fork block at difficulty 1.4255, and no
+    // 20-minute rule; easynet-4.2: eCash's ASERT from block 6,624
     BOOST_CHECK(!consensus.fPowAllowMinDifficultyBlocks);
     BOOST_CHECK_EQUAL(consensus.EcashHeight, 288);
     BOOST_CHECK_EQUAL(consensus.EcashForkBits, 0x1d00b395U);
+    BOOST_CHECK(consensus.ecash_asert_height == 6624);
+}
+
+// easynet-4.2: eCash's ASERT (PR #6) from block 6,624, a 288-block boundary as mainnet's 987,840 is. Below it the
+// 288-block rule, unchanged; from it, aserti3-2d from the anchor, block 6,623, and the anchor's parent's time. The
+// expected bits come from an independent aserti3-2d in Python (the BCH spec, full precision) with easynet's powLimit.
+BOOST_AUTO_TEST_CASE(easynet_asert_handover)
+{
+    const auto chainParams = CreateChainParams(*m_node.args, ChainType::EASYNET);
+    const auto& params = chainParams->GetConsensus();
+    BOOST_REQUIRE(params.ecash_asert_height);
+    const int h{*params.ecash_asert_height};
+    BOOST_CHECK_EQUAL(h % params.DifficultyAdjustmentInterval(h), 0);
+    BOOST_CHECK(!params.EcashAsertActive(h - 1));
+    BOOST_CHECK(params.EcashAsertActive(h));
+
+    // An on-schedule chain to h + 200, every block from the fork on at the fork bits; the anchor carries them too.
+    const int64_t spacing{params.nPowTargetSpacing};
+    const int64_t half_life{2 * 24 * 60 * 60};
+    const uint32_t anchor_bits{params.EcashForkBits};
+    const int64_t t0{chainParams->GenesisBlock().nTime};
+    std::vector<CBlockIndex> blocks(h + 201);
+    for (int i = 0; i < (int)blocks.size(); i++) {
+        blocks[i].pprev = i ? &blocks[i - 1] : nullptr;
+        blocks[i].nHeight = i;
+        blocks[i].nTime = t0 + i * spacing;
+        blocks[i].nBits = i < params.EcashHeight ? chainParams->GenesisBlock().nBits : anchor_bits;
+        blocks[i].BuildSkip();
+    }
+    const auto next = [&](int height, int64_t delay) {
+        CBlockHeader header;
+        header.nTime = blocks[height - 1].nTime + delay;
+        return GetNextWorkRequired(&blocks[height - 1], &header, params);
+    };
+    // Move every block from `from` on by `secs` (negative: earlier), and back.
+    const auto shift = [&](int from, int64_t secs) {
+        for (int i = from; i < (int)blocks.size(); i++) blocks[i].nTime += secs;
+    };
+
+    // The anchor itself is the 288-block rule's: its parent's bits, however late it is.
+    BOOST_CHECK_EQUAL(next(h - 1, 2 * 60 * 60), anchor_bits);
+    BOOST_CHECK(PermittedDifficultyTransition(params, h - 1, anchor_bits, anchor_bits));
+    // From h the header check needs the branch's anchor, so the quick transition check refuses.
+    BOOST_CHECK(!PermittedDifficultyTransition(params, h, anchor_bits, anchor_bits));
+
+    // On schedule the target stays the anchor's, whatever the new block's own time.
+    BOOST_CHECK_EQUAL(next(h, spacing), anchor_bits);
+    BOOST_CHECK_EQUAL(next(h, 2 * 60 * 60), anchor_bits);
+    BOOST_CHECK_EQUAL(next(h + 200, spacing), anchor_bits);
+
+    // The first block measures the anchor's own interval: an anchor 1 h after its parent eases the target.
+    shift(h - 1, 3600 - spacing);
+    BOOST_CHECK_EQUAL(next(h, spacing), 0x1d00b5c2U);
+    shift(h - 1, spacing - 3600);
+
+    // Later blocks measure from the anchor's parent: a half-life late doubles the target; a day early, or three
+    // days late, as aserti3-2d says; 300 half-lives either way meets powLimit or the smallest target.
+    for (const auto& [secs, bits] : std::vector<std::pair<int64_t, uint32_t>>{
+             {half_life, 0x1d01672aU},
+             {-24 * 60 * 60, 0x1c7ef90cU},
+             {3 * 24 * 60 * 60, 0x1d01fbe4U},
+             {300 * half_life, 0x1e00ffffU},
+             {-300 * half_life, 0x01010000U},
+         }) {
+        shift(h, secs);
+        BOOST_CHECK_EQUAL(next(h + 200, spacing), bits);
+        shift(h, -secs);
+    }
+    BOOST_CHECK_EQUAL(UintToArith256(params.powLimit).GetCompact(), 0x1e00ffffU);
 }
 
 // easynet-4: eCash mainnet's 288-block rule from EcashHeight. Before it, the genesis difficulty, with no 20-minute
