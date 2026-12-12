@@ -457,7 +457,8 @@ public:
 /**
  * Easynet: a public, CPU-mineable test network on eCash's rules, run by mbdrivechains. It follows eCash mainnet's
  * difficulty rules: the 288-block rule from its fork block, then eCash's ASERT (aserti3-2d) from a published height,
- * crossed here before mainnet crosses it. No 20-minute rule. Not eCash's own network.
+ * crossed here before mainnet crosses it. No 20-minute rule. It takes eCash's 4,032-block coinbase maturity too, from
+ * a later height. Not eCash's own network.
  */
 class CEasyNetParams : public CChainParams {
 public:
@@ -491,6 +492,10 @@ public:
         // easynet-4.2: eCash's ASERT (PR #6, eCash v1.3.0) from block 6,624, a 288-block boundary as mainnet's
         // 987,840 is. Its anchor is block 6,623, the last under the 288-block rule; the two-day half-life is eCash's.
         consensus.ecash_asert_height = 6624;
+        // easynet-4.3: eCash's coinbase maturity (eCash v1.4.0): coinbases from block 6,912 on need 4,032 blocks to
+        // mature, earlier ones keep 100. Mainnet starts it with ASERT at 987,840; easynet starts it one 288-block
+        // window after its ASERT, so the two are watched one at a time.
+        consensus.ecash_coinbase_maturity_height = 6912;
 
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;

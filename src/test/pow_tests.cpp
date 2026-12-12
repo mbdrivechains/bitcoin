@@ -4,6 +4,7 @@
 
 #include <chain.h>
 #include <chainparams.h>
+#include <consensus/consensus.h>
 #include <pow.h>
 #include <test/util/random.h>
 #include <test/util/common.h>
@@ -289,11 +290,16 @@ BOOST_AUTO_TEST_CASE(ChainParams_EASYNET_sanity)
     sanity_check_chainparams(*m_node.args, ChainType::EASYNET);
     const auto consensus = CreateChainParams(*m_node.args, ChainType::EASYNET)->GetConsensus();
     // easynet-4: eCash mainnet's 288-block rule from block 288, with the fork block at difficulty 1.4255, and no
-    // 20-minute rule; easynet-4.2: eCash's ASERT from block 6,624
+    // 20-minute rule; easynet-4.2: eCash's ASERT from block 6,624; easynet-4.3: eCash's 4,032-block coinbase maturity
+    // for coinbases from block 6,912 (one 288-block window after ASERT)
     BOOST_CHECK(!consensus.fPowAllowMinDifficultyBlocks);
     BOOST_CHECK_EQUAL(consensus.EcashHeight, 288);
     BOOST_CHECK_EQUAL(consensus.EcashForkBits, 0x1d00b395U);
     BOOST_CHECK(consensus.ecash_asert_height == 6624);
+    BOOST_CHECK(consensus.ecash_coinbase_maturity_height == 6912);
+    BOOST_CHECK_EQUAL(consensus.CoinbaseMaturity(6911), COINBASE_MATURITY);
+    BOOST_CHECK_EQUAL(consensus.CoinbaseMaturity(6912), ECASH_COINBASE_MATURITY);
+    BOOST_CHECK_EQUAL(ECASH_COINBASE_MATURITY, 4032);
 }
 
 // easynet-4.2: eCash's ASERT (PR #6) from block 6,624, a 288-block boundary as mainnet's 987,840 is. Below it the
