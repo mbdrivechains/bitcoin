@@ -23,7 +23,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26        # macos-15's arm64 pool stopped taking our jobs (2026-12-10: "not acquired")
             host: arm64-apple-darwin
           - runner: macos-15-intel
             host: x86_64-apple-darwin
@@ -35,21 +35,28 @@ jobs:
           ref: ${{ inputs.tag }}
           persist-credentials: false
 
-      - name: Newest Xcode
-        # Core 31 needs C++20 features that Xcode 15's clang lacks (parenthesised aggregate init); pick the newest
-        # Xcode the runner has (16 or later).
+      - name: Xcode 16 or later
+        # Core 31 needs C++20 features that Xcode 15's clang lacks (parenthesised aggregate init). Keep the image's
+        # default Xcode if it is 16 or later (not a newer preview); otherwise pick the newest 16+.
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_(1[6-9]|2[0-9])' | sort -V | tail -1)
-          [ -n "$X" ] || { echo "no Xcode 16+ on this runner"; ls -d /Applications/Xcode*; exit 1; }
-          sudo xcode-select -s "$X"
+          V=$(xcodebuild -version | awk 'NR==1{split($2,a,"."); print a[1]}')
+          if [ "${V:-0}" -lt 16 ]; then
+            X=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_(1[6-9]|2[0-9])' | sort -V | tail -1)
+            [ -n "$X" ] || { echo "no Xcode 16+ on this runner"; ls -d /Applications/Xcode*; exit 1; }
+            sudo xcode-select -s "$X"
+          fi
           xcodebuild -version; clang --version | head -1
 
       - name: Tools
-        # depends wants llvm-ar/-nm/-ranlib/-strip; Homebrew's llvm provides them. It goes AFTER /usr/bin in PATH so
-        # clang stays Apple's (which links with the system ld64).
+        # depends wants llvm-ar/-nm/-ranlib/-strip. The images already have a Homebrew LLVM (llvm@18 on macOS 15,
+        # llvm@20 on 26), cmake and pkgconf, so nothing is installed: Homebrew has no Intel bottles any more, and
+        # `brew install llvm` there builds 13 formulae from source for hours (2026-12-10). The LLVM goes AFTER
+        # /usr/bin in PATH so clang stays Apple's (which links with the system ld64).
         run: |
-          brew install llvm automake libtool pkg-config cmake || true
-          echo "PATH=$PATH:$(brew --prefix llvm)/bin" >> "$GITHUB_ENV"
+          L=$(ls -d "$(brew --prefix)"/opt/llvm@*/bin 2>/dev/null | sort -V | tail -1)
+          [ -x "$L/llvm-ar" ] || { echo "no Homebrew LLVM on this runner"; ls "$(brew --prefix)/opt"; exit 1; }
+          echo "PATH=$PATH:$L" >> "$GITHUB_ENV"
+          "$L/llvm-ar" --version | head -2; cmake --version | head -1; pkg-config --version
 
       - name: Dependencies (depends, static)
         # On a Mac the SDK comes from Xcode instead of the extracted-SDK folder Guix uses.
@@ -82,7 +89,7 @@ jobs:
 
   universal:
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: write        # upload to the release
       id-token: write        # build provenance (attestation)
@@ -107,7 +114,8 @@ jobs:
           cp -R inst-arm64-apple-darwin/share "$NAME/" 2>/dev/null || true
 
       - name: macOS 14 gate (both CPUs built for macOS 14.0)
-        # The runners are macOS 15; depends pins the minimum (OSX_MIN_VERSION), and this checks it held.
+        # The runners are macOS 15 (Intel) and 26 (arm64); depends pins the minimum (OSX_MIN_VERSION), and this checks
+        # it held.
         run: |
           for b in bitcoin-${TAG}/bin/*; do
             for a in arm64 x86_64; do
