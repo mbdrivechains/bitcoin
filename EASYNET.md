@@ -147,7 +147,8 @@ bitcoin-cli -rpcwallet=mine getnewaddress          # tb1q...
 ```
 
 Point any SHA-256 miner at the public pool, with that address as the username. Each block pays its finder; there is
-no sharing. Coins can be spent 100 blocks after the block that paid them. With cpuminer-opt
+no sharing. A block's reward can be spent 100 blocks after it, or 4,032 blocks after it (about four weeks) for
+blocks from 6,912 on. With cpuminer-opt
 (https://github.com/JayDDee/cpuminer-opt):
 
 ```
