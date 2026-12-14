@@ -1,7 +1,7 @@
 # easynet
 
 easynet is a public, CPU-mined test network on eCash's rules: eCash mainnet's difficulty rules (the 288-block rule
-from block 288, eCash's ASERT from block 6,624), the timewarp fix (#4), and BIP 300/301 (drivechains) enforced from genesis by LayerTwo-Labs' current enforcer. Its coins
+from block 288, eCash's ASERT from block 6,624), eCash's 4,032-block coinbase maturity from block 6,912, the timewarp fix (#4), and BIP 300/301 (drivechains) enforced from genesis by LayerTwo-Labs' current enforcer. Its coins
 have no value. It is run by mbdrivechains for experiments, and **it can be restarted at any time**.
 
 - Explorer: https://easy.ecxfreebank.com
@@ -29,7 +29,7 @@ touched). Nothing runs as root and nothing starts at boot. Afterwards:
 To read the script before running it: `curl -fsSLO <the URL above>`, read `easynet.sh`, then `bash easynet.sh`.
 Steps 1 to 4 below do the same by hand.
 
-## The network now (reset 4, 2026-10-29; release `easynet-4.2`, 2026-12-10)
+## The network now (reset 4, 2026-10-29; release `easynet-4.3`, 2026-12-14)
 
 | | |
 |---|---|
@@ -48,12 +48,20 @@ follows how far the chain is ahead of or behind a 10-minute schedule counted fro
 the difficulty; two days ahead doubles it. There is no 20-minute rule, so if mining stops, the chain stops until a
 block is found at the difficulty it had; after that, ASERT lowers the difficulty by how late the chain is.
 
-**`easynet-4.2` (December) must be running before block 6,624.** Its node is eCash v1.3.0 (Bitcoin Core 32.1), which
-brings ASERT; the enforcer is the same as `easynet-4.1`'s. The chain up to block 6,623 doesn't change. With the
-installer, `~/easynet/easynet update`; by hand, replace the node's programs and restart. An older node stops following
-easynet at the first block whose difficulty differs from the 288-block rule's. If you upgrade late, a node that only
-stopped catches up by itself. A node that followed other old nodes' blocks past 6,623 needs one command after the
-upgrade: `bitcoin-cli invalidateblock <the hash of its own block 6,624>`.
+From block 6,912, eCash's coinbase maturity, the one eCash mainnet takes from block 987,840: a block's reward can be
+spent only after 4,032 more blocks (about four weeks), not 100. Rewards from blocks before 6,912 keep the 100-block
+wait.
+
+**`easynet-4.3` (December) brings the coinbase maturity.** Its node is eCash v1.4.0 (Bitcoin Core 32.1); the enforcer
+is the same as `easynet-4.1`'s. The chain doesn't change. The new rule only forbids early spends, so a node on
+`easynet-4.2` keeps following easynet; it would accept a block that spends a young reward, which upgraded nodes
+reject, so upgrade before block 6,912 if you mine or run a wallet. With the installer, `~/easynet/easynet update`; by
+hand, replace the node's programs and restart.
+
+`easynet-4.2` (10 December) brought ASERT from block 6,624: eCash v1.3.0. A node older than it stopped following
+easynet at the first block whose difficulty differed from the 288-block rule's. Upgrading catches up a node that only
+stopped. A node that followed other old nodes' blocks past 6,623 needs one command after the upgrade:
+`bitcoin-cli invalidateblock <the hash of its own block 6,624>`.
 
 `easynet-4.1` (31 October) changed only the programs, not the chain: the node became eCash v1.2.0 (Bitcoin Core 32.1),
 and the enforcer the one eCash mainnet ran then (`ecash-mainnet-3`).
@@ -70,7 +78,7 @@ e.g. Ubuntu 20.04 and later) and macOS 14 or newer (one universal file for Apple
 **Linux:**
 
 ```
-T=easynet-4.2
+T=easynet-4.3
 U=https://github.com/mbdrivechains/bitcoin/releases/download/$T
 curl -LO $U/bitcoin-$T-x86_64-linux-gnu.tar.gz
 curl -LO $U/bip300301_enforcer-$T-x86_64-linux-gnu.tar.gz
@@ -83,7 +91,7 @@ tar -xzf bip300301_enforcer-$T-x86_64-linux-gnu.tar.gz
 **macOS:**
 
 ```
-T=easynet-4.2
+T=easynet-4.3
 U=https://github.com/mbdrivechains/bitcoin/releases/download/$T
 curl -LO $U/bitcoin-$T-universal-apple-darwin.tar.gz
 curl -LO $U/bip300301_enforcer-$T-universal-apple-darwin.tar.gz
@@ -95,9 +103,9 @@ tar -xzf bip300301_enforcer-$T-universal-apple-darwin.tar.gz
 
 The macOS binaries are signed ad hoc, not notarised by Apple. Downloaded with `curl` as above they run as they are.
 If you downloaded them in a browser, macOS refuses to open them; clear the download flag first:
-`xattr -dr com.apple.quarantine bitcoin-easynet-4.2 bip300301_enforcer-easynet-4.2-universal-apple-darwin`.
+`xattr -dr com.apple.quarantine bitcoin-easynet-4.3 bip300301_enforcer-easynet-4.3-universal-apple-darwin`.
 
-The node's programs are in `bitcoin-easynet-4.2/bin/`; the enforcer is in the `bip300301_enforcer-easynet-4.2-...`
+The node's programs are in `bitcoin-easynet-4.3/bin/`; the enforcer is in the `bip300301_enforcer-easynet-4.3-...`
 folder. The commands below assume you add both to your `PATH`, or type the paths.
 
 ## 2. Start a node
@@ -240,7 +248,7 @@ blocks. A block carries at most one proposal. Or post the slot number, title and
 ## Resets and updates
 
 A reset brings a new genesis, and the last byte of the magic goes up by one. The release tag follows it (`easynet-4`
-is reset 4). An update within a reset keeps the chain (`easynet-4.2` is reset 4, update 2): replace the programs and
+is reset 4). An update within a reset keeps the chain (`easynet-4.3` is reset 4, update 3): replace the programs and
 restart, or run `~/easynet/easynet update`; there is no data to move. After a reset, download the new release and
 start from empty data: stop the node and the enforcer, and move the node's `easynet` data folder and the enforcer's
 data folder aside.
