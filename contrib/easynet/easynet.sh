@@ -224,7 +224,7 @@ install() {
 
 easynet $T is running (programs and data in $H; nothing starts at boot).
   $H/easynet status       see what is running
-  $H/easynet address      get an address and the command to mine
+  $H/easynet address      get an address and how to mine to it
   $H/easynet stop         stop it ($H/easynet start to start again)
   $H/easynet update       newest release, also after an easynet reset
   $H/easynet remove       stop it and delete $H
@@ -252,9 +252,10 @@ address() {
     local a; a=$(cli -rpcwallet=mine getnewaddress)
     cat <<EOF
 address: $a
-Mine to it with any SHA-256 miner, e.g. cpuminer-opt (https://github.com/JayDDee/cpuminer-opt):
-  cpuminer -a sha256d -o stratum+tcp://seed.ecxfreebank.com:28334 -u $a -p x
-Each block pays its finder; coins can be spent 100 blocks later. Balance: $H/easynet cli -rpcwallet=mine getbalance
+To mine to it, run your own enforcer with block templates on (there is no public pool):
+  https://github.com/mbdrivechains/bitcoin/blob/easynet/EASYNET.md, section 3.
+Each block pays its finder; its reward can be spent 4,032 blocks (about four weeks) later.
+Balance: $H/easynet cli -rpcwallet=mine getbalance
 EOF
 }
 

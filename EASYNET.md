@@ -5,7 +5,6 @@ from block 288, eCash's ASERT from block 6,624), eCash's 4,032-block coinbase ma
 have no value. It is run by mbdrivechains for experiments, and **it can be restarted at any time**.
 
 - Explorer: https://easy.ecxfreebank.com
-- Public pool: `stratum+tcp://seed.ecxfreebank.com:28334`
 - Downloads: https://github.com/mbdrivechains/bitcoin/releases (the newest `easynet-N` release)
 
 ## Quick install (one command)
@@ -20,7 +19,7 @@ touched). Nothing runs as root and nothing starts at boot. Afterwards:
 
 ```
 ~/easynet/easynet status      # what is running, block height, peers
-~/easynet/easynet address     # an address to mine to, and the miner command
+~/easynet/easynet address     # an address to mine to, and where to read how
 ~/easynet/easynet stop        # and: start
 ~/easynet/easynet update      # the newest release; after an easynet reset it moves the old chain aside
 ~/easynet/easynet remove      # stop everything and delete ~/easynet
@@ -146,14 +145,9 @@ bitcoin-cli createwallet mine
 bitcoin-cli -rpcwallet=mine getnewaddress          # tb1q...
 ```
 
-Point any SHA-256 miner at the public pool, with that address as the username. Each block pays its finder; there is
-no sharing. A block's reward can be spent 100 blocks after it, or 4,032 blocks after it (about four weeks) for
-blocks from 6,912 on. With cpuminer-opt
-(https://github.com/JayDDee/cpuminer-opt):
-
-```
-cpuminer -a sha256d -o stratum+tcp://seed.ecxfreebank.com:28334 -u tb1q... -p x
-```
+There is no public pool. You mine from your own enforcer's block templates, paid to that address, with a CPU miner
+such as cpuminer-opt (https://github.com/JayDDee/cpuminer-opt): section 6, steps 2 and 4, show how (skip the proposal
+in step 3). Each block pays its finder, and its reward can be spent 4,032 blocks (about four weeks) after it.
 
 ## 4. Run the enforcer (for sidechains)
 
@@ -197,7 +191,7 @@ own software, pointed at your enforcer's gRPC (`127.0.0.1:50051`) and your node.
 ## 6. Propose your own sidechain (M1)
 
 A sidechain starts as a proposal (M1) in a block's coinbase. A block carries your proposal only if it was built from
-your own enforcer's template, and the public pool builds from ours, so you mine a block yourself, on your CPU. After
+your own enforcer's template, so you mine a block yourself, on your CPU. After
 that our enforcer acks every proposal for an empty slot, and yours activates once it has more than 5 acks within 10
 blocks. A block carries at most one proposal. Or post the slot number, title and description in the Telegram group, and we will propose it for you.
 
